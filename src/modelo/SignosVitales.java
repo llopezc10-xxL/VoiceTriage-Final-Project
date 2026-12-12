@@ -1,3 +1,5 @@
+package modelo;
+
 /**
  * Esta clase almacena los signos vitales del paciente, como lo son la PresionSistolica, PresionDiastolica, FrecuenciaCardiaca
  * entre muchas otras.
@@ -43,7 +45,8 @@ public SignosVitales(){
      */
     public void setPresionSistolica(int sistolica){
         if(sistolica <40 || sistolica > 300){
-            this.presionSistolica = "[! Error de dictado (" + sistolica + " mmHg) Fuera de rango -Corregir]";
+            this.presionSistolica = 0;
+            this.marcaSistolica = "[! Error de dictado (" + sistolica + " mmHg) Fuera de rango -Corregir]";
             return;
         }
 
@@ -61,7 +64,8 @@ public SignosVitales(){
 
     public void setPresionDiastolica(int diastolica){
         if(diastolica < 20 || diastolica > 300){
-            this.presionDiastolica = "[! Error de dictado (" + diastolica + " mmHg) Fuera de rango -Corregir]";
+            this.presionDiastolica = 0;
+            this.marcaDiastolica = "[! Error de dictado (" + diastolica + " mmHg) Fuera de rango -Corregir]";
             return;
         }
 
@@ -79,7 +83,8 @@ public SignosVitales(){
 
     public void setSaturacionOxigeno(int saturacion){
         if(saturacion < 30 || saturacion > 100){
-            this.saturacionOxigeno = "[! Error de dictado (" + saturacion + ") Fuera de rango -Corregir]";
+            this.saturacionOxigeno = 0;
+            this.marcaSaturacion = "[! Error de dictado (" + saturacion + ") Fuera de rango -Corregir]";
             return;
         }
 
@@ -94,7 +99,8 @@ public SignosVitales(){
 
     public void setFrecuenciaCardiaca(int frecuencia){
         if(frecuencia < 20 || frecuencia > 250){
-            this.frecuenciaCardiaca = "[! Error de dictado (" + frecuencia + " lpm) Fuera de rango -Corregir]";
+            this.frecuenciaCardiaca = 0;
+            this.marcaFrecuencia = "[! Error de dictado (" + frecuencia + " lpm) Fuera de rango -Corregir]";
             return;
         }
 
@@ -110,7 +116,8 @@ public SignosVitales(){
 
     public void setTemperatura(double temp) {
         if (temp < 30.0 || temp > 44.0) {
-            this.marcaTemperatura = "[! ERROR DE DICTADO (" + temp + " °C): Fuera de rango - CORREGIR]";
+            this.temperatura = 0;
+            this.marcaTemperatura = "[! Error de dictado (" + temp + " °C) Fuera de rango -Corregir]";
             return;
         }
 
@@ -128,7 +135,8 @@ public SignosVitales(){
 
     public void setEscalaDolor(int dolor){
         if(dolor < 0 || dolor > 10){
-            this.escalaDolor = "[! Error de dictado (" + dolor + ") Fuera de rango -Corregir]";
+            this.escalaDolor = 0;
+            this.marcaDolor = "[! Error de dictado (" + dolor + ") Fuera de rango -Corregir]";
             return;
         }
 

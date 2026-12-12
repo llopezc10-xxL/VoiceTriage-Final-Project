@@ -1,3 +1,5 @@
+package modelo;
+
 /**
  * Esta clase representa al paciente que ingresa al hospital.
  * Este hereda los atributos de la clase Persona y se agregan los atributos propios de esta clase)
@@ -25,6 +27,10 @@ public class Paciente extends Persona{
     //Metodos Getters y Setters
     public String getSexo() {
         return sexo;
+    }
+
+    public void setSexo(String sexo) {
+        this.sexo = sexo;
     }
 
     public String getEps() {

@@ -46,7 +46,7 @@ public class PersonalSalud extends Persona {
 
     public void setEspecialidad(String especialidad) {
         if (especialidad == null || especialidad.trim().isEmpty()) {
-            throw new IllegalArgumentException("Rspecialidad no puede estar vacía.");
+            throw new IllegalArgumentException("Especialidad no puede estar vacía.");
         } else {
             this.especialidad = especialidad;
         }
@@ -58,7 +58,7 @@ public class PersonalSalud extends Persona {
 
     public void setCargo(String cargo) {
         if (cargo == null || cargo.trim().isEmpty()) {
-            throw new IllegalArgumentException("Rargo no puede estar vacío.");
+            throw new IllegalArgumentException("Cargo no puede estar vacío.");
         } else {
             this.cargo = cargo;
         }
@@ -86,6 +86,14 @@ public class PersonalSalud extends Persona {
         }
         this.user = user;
     }
+    //Asigna la contraseña inicial (por ejemplo, al cargar el personal desde archivo)
+    public void setPassword(String password) {
+        if (password == null || password.length() < 4) {
+            throw new IllegalArgumentException("La contraseña debe tener al menos 4 caracteres.");
+        }
+        this.password = password;
+    }
+
     //Metodo analizador para verificar que el User y password ingresados por el personal de salud sea correcto
     public boolean validarCredenciales(String userIngresado, String passIngresada) {
         if (this.user == null || this.password == null) {
