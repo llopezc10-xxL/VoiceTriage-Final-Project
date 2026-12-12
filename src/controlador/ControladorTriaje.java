@@ -8,6 +8,7 @@ import java.util.List;
 import javax.swing.JOptionPane;
 
 import logica.Historial;
+import modelo.PersonalSalud;
 import logica.analisis.AnalizadorTexto;
 import logica.analisis.ClasificadorTriaje;
 import logica.analisis.DatosExtraidos;
@@ -32,6 +33,8 @@ import vista.VentanaPrincipal;
  * - Guardar: valida, arma el FormularioTriaje, lo registra en el Historial (que guarda en disco)
  *   y limpia el formulario.
  * - Historial: editar, cambiar estado y ver detalle del registro seleccionado.
+ * - Sesión: cada ingreso queda a nombre del profesional que inició sesión. En "Mis pacientes"
+ *   solo ve y edita los suyos; en "Todos los pacientes" consulta los de todos, agrupados por doctor.
  */
 public class ControladorTriaje implements HiloDictado.OyenteDictado {
 
@@ -40,6 +43,8 @@ public class ControladorTriaje implements HiloDictado.OyenteDictado {
     private final PanelHistorial historialVista;
     private final Historial historial;
     private final TranscripcionVoz transcripcion;
+    private final ControladorSesion sesion;
+    private PersonalSalud usuarioActual;          // profesional con la sesión abierta
     private final AnalizadorTexto analizador = new AnalizadorTexto();
     private final ClasificadorTriaje clasificador = new ClasificadorTriaje();
 
@@ -47,12 +52,15 @@ public class ControladorTriaje implements HiloDictado.OyenteDictado {
     private String textoAntesDelDictado = "";   // permite dictar en varias partes
     private FormularioTriaje formularioEnEdicion; // null = paciente nuevo
 
-    public ControladorTriaje(VentanaPrincipal ventana, Historial historial, TranscripcionVoz transcripcion) {
+    public ControladorTriaje(VentanaPrincipal ventana, Historial historial, TranscripcionVoz transcripcion,
+            ControladorSesion sesion, PersonalSalud usuarioActual) {
         this.ventana = ventana;
         this.formulario = ventana.getPanelFormulario();
         this.historialVista = ventana.getPanelHistorial();
         this.historial = historial;
         this.transcripcion = transcripcion;
+        this.sesion = sesion;
+        this.usuarioActual = usuarioActual;
     }
 
     /** Conecta los eventos, carga el historial guardado y muestra la ventana. */
@@ -68,6 +76,9 @@ public class ControladorTriaje implements HiloDictado.OyenteDictado {
         historialVista.getBtnAtendido().addActionListener(e -> cambiarEstadoSeleccionado(EstadoAtencion.ATENDIDO));
         historialVista.getBtnDetalle().addActionListener(e -> verDetalleSeleccionado());
         historialVista.alHacerDobleClic(this::verDetalleSeleccionado);
+        ventana.getPanelTodos().getBtnDetalle().addActionListener(e -> verDetalleTodos());
+        ventana.getPanelTodos().alHacerDobleClic(this::verDetalleTodos);
+        ventana.getBtnCerrarSesion().addActionListener(e -> cerrarSesion());
 
         ventana.addWindowListener(new WindowAdapter() {
             @Override
@@ -76,6 +87,7 @@ public class ControladorTriaje implements HiloDictado.OyenteDictado {
             }
         });
 
+        aplicarSesion();
         cargarHistorial();
         ventana.setVisible(true);
         formulario.enfocarNombre();
@@ -193,6 +205,7 @@ public class ControladorTriaje implements HiloDictado.OyenteDictado {
                 nuevo.setIdRegistro(formularioEnEdicion.getIdRegistro());
                 nuevo.setFechaHoraRegistro(formularioEnEdicion.getFechaHoraRegistro());
                 nuevo.setEstado(formularioEnEdicion.getEstado());
+                nuevo.setPersonalSalud(formularioEnEdicion.getPersonalSalud()); // el responsable no cambia al editar
                 nuevo.confirmarFormulario();
                 historial.actualizar(nuevo);
             }
@@ -201,7 +214,7 @@ public class ControladorTriaje implements HiloDictado.OyenteDictado {
                     + "\n" + ex.getMessage());
             return;
         }
-        historialVista.mostrarFormularios(historial.obtenerTodos());
+        refrescarTablas();
         historialVista.seleccionarPorId(nuevo.getIdRegistro());
         String accion = formularioEnEdicion == null ? "Paciente guardado" : "Cambios guardados";
         limpiarFormulario();
@@ -269,8 +282,8 @@ public class ControladorTriaje implements HiloDictado.OyenteDictado {
             paciente.setEps(formulario.getEps());
         }
 
-        // PersonalSalud queda null hasta implementar el inicio de sesión ("Atendido por: Pendiente")
-        FormularioTriaje nuevo = new FormularioTriaje(paciente, null);
+        // El ingreso queda a nombre del profesional con la sesión abierta
+        FormularioTriaje nuevo = new FormularioTriaje(paciente, usuarioActual);
         nuevo.setSignosVitales(signos);
         nuevo.setMotivoConsulta(formulario.getMotivo());
         nuevo.setTextoTranscritoOriginal(formulario.getTranscripcion());
@@ -297,12 +310,12 @@ public class ControladorTriaje implements HiloDictado.OyenteDictado {
         } catch (IOException ex) {
             error("No se pudo leer el historial guardado:\n" + ex.getMessage());
         }
-        historialVista.mostrarFormularios(historial.obtenerTodos());
+        refrescarTablas();
     }
 
     private void editarSeleccionado() {
         FormularioTriaje seleccionado = historialVista.getFormularioSeleccionado();
-        if (seleccionado == null || !puedeReemplazarFormulario()) {
+        if (seleccionado == null || !esPropio(seleccionado) || !puedeReemplazarFormulario()) {
             return;
         }
         formularioEnEdicion = seleccionado;
@@ -312,7 +325,7 @@ public class ControladorTriaje implements HiloDictado.OyenteDictado {
 
     private void cambiarEstadoSeleccionado(EstadoAtencion estado) {
         FormularioTriaje seleccionado = historialVista.getFormularioSeleccionado();
-        if (seleccionado == null) {
+        if (seleccionado == null || !esPropio(seleccionado)) {
             return;
         }
         try {
@@ -320,7 +333,7 @@ public class ControladorTriaje implements HiloDictado.OyenteDictado {
         } catch (IOException ex) {
             error("No se pudo guardar el cambio de estado:\n" + ex.getMessage());
         }
-        historialVista.mostrarFormularios(historial.obtenerTodos());
+        refrescarTablas();
     }
 
     private void verDetalleSeleccionado() {
@@ -330,10 +343,61 @@ public class ControladorTriaje implements HiloDictado.OyenteDictado {
         }
     }
 
+    private void verDetalleTodos() {
+        FormularioTriaje seleccionado = ventana.getPanelTodos().getFormularioSeleccionado();
+        if (seleccionado != null) {
+            new DialogoDetalle(ventana, seleccionado).setVisible(true);
+        }
+    }
+
+    // ================================================================ sesión
+
+    /** Actualiza las dos tablas: "Mis pacientes" (solo los propios) y "Todos los pacientes". */
+    private void refrescarTablas() {
+        historialVista.mostrarFormularios(historial.obtenerDe(usuarioActual));
+        ventana.getPanelTodos().mostrarFormularios(historial.obtenerTodos());
+    }
+
+    private void aplicarSesion() {
+        ventana.mostrarSesion(usuarioActual.getCargo() + ": " + usuarioActual.getNombreVisible());
+        ventana.setTitle("VoiceTriage – " + usuarioActual.getNombre());
+        formulario.setNombreProfesional(usuarioActual.getNombre());
+    }
+
+    /** Protección extra: un profesional solo modifica los ingresos que él registró. */
+    private boolean esPropio(FormularioTriaje f) {
+        if (Historial.perteneceA(f, usuarioActual)) {
+            return true;
+        }
+        error("Este paciente fue registrado por " + vista.ModeloTablaTriajes.nombreDoctor(f)
+                + ".\nSolo quien lo registró puede modificarlo.");
+        return false;
+    }
+
+    /** Cierra la sesión y vuelve a la ventana de inicio de sesión (para cambiar de profesional). */
+    private void cerrarSesion() {
+        if (!puedeReemplazarFormulario()) {
+            return;
+        }
+        ventana.setVisible(false);
+        PersonalSalud nuevo = sesion.iniciarSesion(null);
+        if (nuevo == null) {
+            cerrarAplicacion();
+            return;
+        }
+        usuarioActual = nuevo;
+        formularioEnEdicion = null;
+        formulario.limpiar();
+        aplicarSesion();
+        refrescarTablas();
+        formulario.setEstado("Listo", PanelFormulario.COLOR_LISTO);
+        ventana.setVisible(true);
+    }
+
     /** Evita perder datos: si el formulario tiene algo escrito, pregunta antes de reemplazarlo. */
     private boolean puedeReemplazarFormulario() {
         if (hiloDictado != null) {
-            error("Detenga el dictado antes de editar otro registro.");
+            error("Detenga el dictado primero.");
             return false;
         }
         boolean vacio = formulario.getNombre().isEmpty() && formulario.getMotivo().isEmpty()
@@ -342,7 +406,7 @@ public class ControladorTriaje implements HiloDictado.OyenteDictado {
             return true;
         }
         return JOptionPane.showConfirmDialog(ventana,
-                "El formulario tiene datos sin guardar. ¿Descartarlos y editar el registro seleccionado?",
+                "El formulario tiene datos sin guardar. ¿Descartarlos y continuar?",
                 "Datos sin guardar", JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION;
     }
 

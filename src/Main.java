@@ -1,11 +1,13 @@
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 
+import controlador.ControladorSesion;
 import controlador.ControladorTriaje;
 import javax.swing.UnsupportedLookAndFeelException;
 import logica.GestorArchivos;
 import logica.Historial;
 import logica.transcripcion.TranscripcionVoz;
+import modelo.PersonalSalud;
 import vista.VentanaPrincipal;
 
 /**
@@ -33,10 +35,18 @@ public class Main {
         // Toda la interfaz se crea en el hilo de eventos de Swing (EDT)
         SwingUtilities.invokeLater(() -> {
             GestorArchivos gestorArchivos = new GestorArchivos(GestorArchivos.RUTA_HISTORIAL_POR_DEFECTO);
+            // 1. Inicio de sesión: sin un profesional válido no se abre el sistema
+            ControladorSesion sesion = new ControladorSesion(gestorArchivos);
+            PersonalSalud profesional = sesion.iniciarSesion(null);
+            if (profesional == null) {
+                System.exit(0);
+                return;
+            }
+            // 2. Ventana principal con la sesión de ese profesional
             Historial historial = new Historial(gestorArchivos);
             TranscripcionVoz transcripcion = new TranscripcionVoz(TranscripcionVoz.RUTA_MODELO_POR_DEFECTO);
             VentanaPrincipal ventana = new VentanaPrincipal();
-            new ControladorTriaje(ventana, historial, transcripcion).iniciar();
+            new ControladorTriaje(ventana, historial, transcripcion, sesion, profesional).iniciar();
         });
     }
 }

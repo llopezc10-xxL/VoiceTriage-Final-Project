@@ -22,7 +22,8 @@ import modelo.EstadoAtencion;
 import modelo.FormularioTriaje;
 
 /**
- * Historial de pacientes registrados: tabla interactiva con acciones
+ * "Mis pacientes": los ingresos registrados por el profesional con la sesión abierta.
+ * Tabla interactiva con acciones
  * Editar, Marcar Pendiente / Atendido y Ver detalle.
  * Solo muestra y avisa; la lógica de cada acción está en ControladorTriaje.
  */
@@ -40,7 +41,7 @@ public class PanelHistorial extends JPanel {
         super(new BorderLayout(0, 8));
         setBorder(BorderFactory.createEmptyBorder(10, 6, 10, 10));
 
-        JLabel titulo = new JLabel("Historial de pacientes");
+        JLabel titulo = new JLabel("Mis pacientes");
         titulo.setFont(titulo.getFont().deriveFont(Font.BOLD, 16f));
         lblResumen.setForeground(Color.GRAY);
         JPanel encabezado = new JPanel(new BorderLayout());
