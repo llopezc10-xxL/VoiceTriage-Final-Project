@@ -48,6 +48,7 @@ public class PanelFormulario extends JPanel {
     public static final Color COLOR_INFO = new Color(21, 101, 192);
 
     private final JLabel lblTitulo = new JLabel("Nuevo paciente");
+    private String nombreProfesional = "";   // quién registra: se muestra en el título
     private final JButton btnDictado = new JButton("Iniciar Dictado");
     private final JLabel lblEstado = new JLabel("Listo");
     private final JTextArea txtTranscripcion = new JTextArea(4, 30);
@@ -209,7 +210,7 @@ public class PanelFormulario extends JPanel {
     /** Mientras se edita un registro del historial el título y los botones cambian. */
     public void setModoEdicion(FormularioTriaje formulario) {
         if (formulario == null) {
-            lblTitulo.setText("Nuevo paciente");
+            lblTitulo.setText("Nuevo paciente" + (nombreProfesional.isEmpty() ? "" : "  ·  registra: " + nombreProfesional));
             btnGuardar.setText("✔  Verificar y Guardar Paciente");
             btnLimpiar.setText("Limpiar");
         } else {
@@ -218,6 +219,12 @@ public class PanelFormulario extends JPanel {
             btnGuardar.setText("✔  Verificar y Guardar Cambios");
             btnLimpiar.setText("Cancelar edición");
         }
+    }
+
+    /** Profesional con la sesión abierta; aparece en el título para evitar registrar a nombre de otro. */
+    public void setNombreProfesional(String nombre) {
+        this.nombreProfesional = nombre == null ? "" : nombre;
+        setModoEdicion(null);
     }
 
     public String getTranscripcion() { return txtTranscripcion.getText().trim(); }

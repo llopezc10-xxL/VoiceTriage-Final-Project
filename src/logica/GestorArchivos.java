@@ -14,11 +14,14 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import modelo.EstadoAtencion;
 import modelo.FormularioTriaje;
 import modelo.Paciente;
+import modelo.PersonalSalud;
 import modelo.SignosVitales;
 
 /**
@@ -42,12 +45,17 @@ import modelo.SignosVitales;
  *    en el sistema para auditorías o revisión médica.
  *
  * ESTADO ACTUAL:
- * - Implementados 2 y 3: guardado y carga del historial en data/triajes.csv (UTF-8, separador ';').
- * - Pendiente 1: inicio de sesión del personal de salud (validarUsuarioArchivo).
+ * - 1: personal de salud en data/personal.csv (contraseñas con huella SHA-256 + sal, nunca en texto plano).
+ * - 2 y 3: historial en data/triajes.csv (UTF-8, separador ';').
  *
- * Formato del CSV (una fila por formulario, con encabezado):
+ * Formato de data/triajes.csv (una fila por formulario, con encabezado):
  *   id;fechaHora;estado;confirmado;nivel;nombre;documento;edad;sexo;eps;
- *   sistolica;diastolica;frecuencia;temperatura;saturacion;dolor;motivo;transcripcion
+ *   sistolica;diastolica;frecuencia;temperatura;saturacion;dolor;motivo;transcripcion;usuarioPersonal
+ * La última columna es el usuario del profesional que registró el ingreso. Los archivos
+ * antiguos sin esa columna se siguen leyendo: esos ingresos quedan "Sin asignar".
+ *
+ * Formato de data/personal.csv:
+ *   usuario;sal;huella;nombre;identificacion;edad;especialidad;cargo;registroProfesional
  * Se usa ';' porque Excel en español abre así el archivo directamente en columnas.
  * Los campos con ';', comillas o saltos de línea se escriben entre comillas dobles.
  * Un signo vital vacío significa "no registrado".
@@ -59,10 +67,16 @@ public class GestorArchivos {
 
     private static final String SEPARADOR = ";";
     private static final String ENCABEZADO = "id;fechaHora;estado;confirmado;nivel;nombre;documento;edad;sexo;eps;"
-            + "sistolica;diastolica;frecuencia;temperatura;saturacion;dolor;motivo;transcripcion";
-    private static final int COLUMNAS = 18;
+            + "sistolica;diastolica;frecuencia;temperatura;saturacion;dolor;motivo;transcripcion;usuarioPersonal";
+    private static final int COLUMNAS = 19;
+    private static final int COLUMNAS_FORMATO_ANTERIOR = 18;   // archivos creados antes del inicio de sesión
+
+    private static final String NOMBRE_ARCHIVO_PERSONAL = "personal.csv";
+    private static final String ENCABEZADO_PERSONAL =
+            "usuario;sal;huella;nombre;identificacion;edad;especialidad;cargo;registroProfesional";
 
     private final File archivo;
+    private final File archivoPersonal;   // misma carpeta que el historial: data/personal.csv
     private int filasDescartadas = 0;
 
     public GestorArchivos() {
@@ -71,6 +85,12 @@ public class GestorArchivos {
 
     public GestorArchivos(String ruta) {
         this.archivo = new File(ruta);
+        File carpeta = archivo.getAbsoluteFile().getParentFile();
+        this.archivoPersonal = new File(carpeta, NOMBRE_ARCHIVO_PERSONAL);
+    }
+
+    public File getArchivoPersonal() {
+        return archivoPersonal;
     }
 
     public File getArchivo() {
@@ -87,21 +107,30 @@ public class GestorArchivos {
      * reemplaza el original, para no corromper los datos si el programa se cierra a mitad de la escritura.
      */
     public synchronized void guardarHistorial(List<FormularioTriaje> formularios) throws IOException {
-        File carpeta = archivo.getAbsoluteFile().getParentFile();
+        List<String> filas = new ArrayList<>();
+        for (FormularioTriaje f : formularios) {
+            filas.add(aFila(f));
+        }
+        escribirArchivo(archivo, ENCABEZADO, filas);
+    }
+
+    /** Escribe un CSV completo de forma segura (archivo temporal + reemplazo). */
+    private static void escribirArchivo(File destino, String encabezado, List<String> filas) throws IOException {
+        File carpeta = destino.getAbsoluteFile().getParentFile();
         if (carpeta != null && !carpeta.exists() && !carpeta.mkdirs()) {
             throw new IOException("No se pudo crear la carpeta " + carpeta.getAbsolutePath());
         }
-        Path temporal = new File(archivo.getAbsolutePath() + ".tmp").toPath();
+        Path temporal = new File(destino.getAbsolutePath() + ".tmp").toPath();
         try (BufferedWriter escritor = Files.newBufferedWriter(temporal, StandardCharsets.UTF_8)) {
-            escritor.write('﻿'); // BOM: hace que Excel reconozca las tildes (UTF-8)
-            escritor.write(ENCABEZADO);
+            escritor.write('\uFEFF'); // BOM: hace que Excel reconozca las tildes (UTF-8)
+            escritor.write(encabezado);
             escritor.newLine();
-            for (FormularioTriaje f : formularios) {
-                escritor.write(aFila(f));
+            for (String fila : filas) {
+                escritor.write(fila);
                 escritor.newLine();
             }
         }
-        Files.move(temporal, archivo.toPath(), StandardCopyOption.REPLACE_EXISTING);
+        Files.move(temporal, destino.toPath(), StandardCopyOption.REPLACE_EXISTING);
     }
 
     /** Carga el historial guardado. Si el archivo no existe todavía, devuelve una lista vacía. */
@@ -110,6 +139,11 @@ public class GestorArchivos {
         filasDescartadas = 0;
         if (!archivo.exists()) {
             return formularios;
+        }
+        // Para enlazar cada ingreso con el objeto PersonalSalud del profesional que lo registró
+        Map<String, PersonalSalud> personalPorUsuario = new LinkedHashMap<>();
+        for (PersonalSalud p : cargarPersonal()) {
+            personalPorUsuario.put(p.getUser().toLowerCase(), p);
         }
         try (BufferedReader lector = Files.newBufferedReader(archivo.toPath(), StandardCharsets.UTF_8)) {
             String registro;
@@ -123,7 +157,7 @@ public class GestorArchivos {
                     continue;
                 }
                 try {
-                    formularios.add(deFila(dividir(registro)));
+                    formularios.add(deFila(dividir(registro), personalPorUsuario));
                 } catch (RuntimeException e) {
                     filasDescartadas++;
                 }
@@ -132,10 +166,77 @@ public class GestorArchivos {
         return formularios;
     }
 
-    /*
-     * Pendiente (fuera del alcance actual):
-     * public boolean validarUsuarioArchivo(String usuario, String password)
+    // ============================================================ personal de salud
+
+    /** Lista del personal registrado. Si el archivo no existe todavía, devuelve una lista vacía. */
+    public synchronized List<PersonalSalud> cargarPersonal() throws IOException {
+        List<PersonalSalud> personal = new ArrayList<>();
+        if (!archivoPersonal.exists()) {
+            return personal;
+        }
+        try (BufferedReader lector = Files.newBufferedReader(archivoPersonal.toPath(), StandardCharsets.UTF_8)) {
+            String registro;
+            boolean primera = true;
+            while ((registro = leerRegistro(lector)) != null) {
+                if (primera) {
+                    primera = false;
+                    continue;
+                }
+                if (registro.trim().isEmpty()) {
+                    continue;
+                }
+                try {
+                    List<String> c = dividir(registro);
+                    PersonalSalud p = new PersonalSalud(c.get(3), c.get(4), Integer.parseInt(c.get(5)),
+                            c.get(6), c.get(7), c.get(8));
+                    p.setUser(c.get(0));
+                    p.setPasswordGuardada(c.get(2), c.get(1));
+                    personal.add(p);
+                } catch (RuntimeException e) {
+                    // Fila dañada: se ignora para no impedir que los demás inicien sesión
+                }
+            }
+        }
+        return personal;
+    }
+
+    /** Agrega un profesional nuevo. Lanza IllegalArgumentException si el usuario ya existe. */
+    public synchronized void registrarPersonal(PersonalSalud nuevo) throws IOException {
+        List<PersonalSalud> personal = cargarPersonal();
+        for (PersonalSalud p : personal) {
+            if (p.getUser().equalsIgnoreCase(nuevo.getUser())) {
+                throw new IllegalArgumentException("El usuario \"" + nuevo.getUser() + "\" ya existe.");
+            }
+        }
+        personal.add(nuevo);
+        List<String> filas = new ArrayList<>();
+        for (PersonalSalud p : personal) {
+            filas.add(unirFila(new String[]{p.getUser(), p.getSal(), p.getPasswordHuella(), p.getNombre(),
+                p.getIdentificacion(), String.valueOf(p.getEdad()), p.getEspecialidad(), p.getCargo(),
+                p.getRegistroProfesional()}));
+        }
+        escribirArchivo(archivoPersonal, ENCABEZADO_PERSONAL, filas);
+    }
+
+    /**
+     * Inicio de sesión: busca el usuario en data/personal.csv y comprueba la contraseña.
+     * @return el profesional si los datos son correctos; null si no.
      */
+    public PersonalSalud validarUsuarioArchivo(String usuario, String password) throws IOException {
+        if (usuario == null || password == null) {
+            return null;
+        }
+        for (PersonalSalud p : cargarPersonal()) {
+            if (p.validarCredenciales(usuario, password)) {
+                return p;
+            }
+        }
+        return null;
+    }
+
+    public boolean hayPersonalRegistrado() throws IOException {
+        return !cargarPersonal().isEmpty();
+    }
 
     // ------------------------------------------------------------ conversión
 
@@ -161,18 +262,23 @@ public class GestorArchivos {
         c[15] = s.isDolorRegistrado() ? String.valueOf(s.getEscalaDolor()) : "";
         c[16] = texto(f.getMotivoConsulta());
         c[17] = texto(f.getTextoTranscritoOriginal());
+        c[18] = f.getPersonalSalud() != null ? texto(f.getPersonalSalud().getUser()) : "";
+        return unirFila(c);
+    }
+
+    private static String unirFila(String[] campos) {
         StringBuilder fila = new StringBuilder();
-        for (int i = 0; i < c.length; i++) {
+        for (int i = 0; i < campos.length; i++) {
             if (i > 0) {
                 fila.append(SEPARADOR);
             }
-            fila.append(escapar(c[i]));
+            fila.append(escapar(texto(campos[i])));
         }
         return fila.toString();
     }
 
-    private FormularioTriaje deFila(List<String> c) {
-        if (c.size() < COLUMNAS) {
+    private FormularioTriaje deFila(List<String> c, Map<String, PersonalSalud> personalPorUsuario) {
+        if (c.size() < COLUMNAS_FORMATO_ANTERIOR) {
             throw new IllegalArgumentException("Fila incompleta");
         }
         Paciente paciente = new Paciente();
@@ -186,7 +292,18 @@ public class GestorArchivos {
             paciente.setEps(c.get(9));
         }
 
-        FormularioTriaje f = new FormularioTriaje(paciente, null);
+        PersonalSalud responsable = null;
+        String usuario = c.size() >= COLUMNAS ? c.get(18).trim() : "";
+        if (!usuario.isEmpty()) {
+            responsable = personalPorUsuario.get(usuario.toLowerCase());
+            if (responsable == null) {
+                // El profesional ya no está en personal.csv: se conserva al menos su usuario
+                responsable = new PersonalSalud();
+                responsable.setNombre("(usuario " + usuario + ")");
+                responsable.setUser(usuario);
+            }
+        }
+        FormularioTriaje f = new FormularioTriaje(paciente, responsable);
         f.setIdRegistro(Integer.parseInt(c.get(0)));
         f.setFechaHoraRegistro(LocalDateTime.parse(c.get(1)));
         f.setEstado(EstadoAtencion.valueOf(c.get(2)));
@@ -230,7 +347,7 @@ public class GestorArchivos {
         if (linea == null) {
             return null;
         }
-        if (linea.startsWith("﻿")) {
+        if (linea.startsWith("\uFEFF")) {
             linea = linea.substring(1);
         }
         StringBuilder registro = new StringBuilder(linea);

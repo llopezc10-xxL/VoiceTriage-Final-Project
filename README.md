@@ -2,6 +2,10 @@
 Sistema de triaje médico en Java basado en reconocimiento de voz para agilizar la atención de urgencias en Cartagena. Proyecto Final de POO - Universidad de Cartagena.
 
 ## ¿Qué hace?
+0. **Inicio de sesión por profesional**: cada médico, enfermero o auxiliar entra con su usuario y contraseña.
+   El primer uso pide registrar al primer profesional; luego se agregan más desde *Registrar nuevo profesional*.
+   Cada ingreso queda a nombre de quien lo registró: en **Mis pacientes** cada uno ve y edita solo los suyos,
+   y en **Todos los pacientes (por doctor)** se consultan los de todos, ordenados y filtrables por doctor.
 1. **Dictado por voz offline** (Vosk): el profesional pulsa *Iniciar Dictado* y habla de forma natural.
    El audio se procesa en un hilo secundario (`SwingWorker`), así la ventana nunca se congela.
 2. **Llenado automático**: el analizador extrae nombre, edad, documento, sexo, EPS, signos vitales
@@ -44,12 +48,14 @@ src/
 │   ├── analisis/                     ConversorNumeros, AnalizadorTexto, DatosExtraidos, ClasificadorTriaje
 │   ├── Historial                     Lista de formularios, guardado automático
 │   └── GestorArchivos                Lectura/escritura de data/triajes.csv
-├── controlador/ControladorTriaje     Une vista y lógica
-└── vista/                            VentanaPrincipal, PanelFormulario, PanelHistorial,
-                                      ModeloTablaTriajes, RenderizadorTriaje, DialogoDetalle
+├── controlador/                      ControladorTriaje (vista + lógica), ControladorSesion (inicio de sesión)
+└── vista/                            VentanaPrincipal, PanelFormulario, PanelHistorial, PanelTodosPacientes,
+                                      ModeloTablaTriajes, RenderizadorTriaje, DialogoDetalle,
+                                      DialogoLogin, DialogoRegistroPersonal
 ```
 
 ## Notas
 - El nivel de triaje es una **sugerencia de apoyo**; la decisión final es del profesional de salud.
-- `data/triajes.csv` contiene datos de pacientes y está excluido de Git a propósito.
-- Pendiente: inicio de sesión del personal de salud (`GestorArchivos.validarUsuarioArchivo`).
+- `data/triajes.csv` (pacientes) y `data/personal.csv` (usuarios) están excluidos de Git a propósito.
+- Las contraseñas se guardan como huella SHA-256 con sal, nunca en texto plano. Si se olvida una contraseña,
+  se puede borrar la fila de ese usuario en `data/personal.csv` y registrarlo de nuevo con el mismo usuario.

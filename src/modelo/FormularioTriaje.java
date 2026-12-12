@@ -123,7 +123,11 @@ public class FormularioTriaje {
                "          FORMULARIO DE TRIAJE - URGENCIAS        \n" +
                "==================================================\n" +
                "Fecha/Hora : " + fechaHoraRegistro.format(formato) + "\n" +
-               (personalSalud != null ? personalSalud.obtenerResumenPerfil() : "Atendido por: Pendiente") + "\n" +
+               "Atendido por: " + (personalSalud != null
+                        ? personalSalud.getNombre() + " - " + personalSalud.getCargo()
+                          + (personalSalud.getEspecialidad() != null ? " / " + personalSalud.getEspecialidad() : "")
+                          + (personalSalud.getRegistroProfesional() != null ? " (Reg. " + personalSalud.getRegistroProfesional() + ")" : "")
+                        : "Sin asignar") + "\n" +
                "--------------------------------------------------\n" +
                (paciente != null ? paciente.obtenerResumenPerfil() : "Paciente: Pendiente") + "\n" +
                "Motivo     : " + motivoConsulta + "\n" +

@@ -4,6 +4,12 @@
  */
 package modelo;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.security.SecureRandom;
+import java.util.Base64;
+
 /**
  *
  * @author Lucho
@@ -86,33 +92,78 @@ public class PersonalSalud extends Persona {
         }
         this.user = user;
     }
-    //Asigna la contraseña inicial (por ejemplo, al cargar el personal desde archivo)
+    /*
+     * SEGURIDAD DE LA CONTRASEÑA:
+     * La contraseña nunca se guarda tal cual. Se guarda su huella SHA-256 combinada con una
+     * "sal" aleatoria (un texto distinto para cada usuario). Así, aunque alguien abra el archivo
+     * data/personal.csv, no puede leer las contraseñas, y dos usuarios con la misma clave
+     * tienen huellas diferentes.
+     */
+    private String sal;
+
+    //Asigna (o reemplaza) la contraseña: genera una sal nueva y guarda solo la huella
     public void setPassword(String password) {
         if (password == null || password.length() < 4) {
             throw new IllegalArgumentException("La contraseña debe tener al menos 4 caracteres.");
         }
-        this.password = password;
+        this.sal = generarSal();
+        this.password = huella(sal, password);
+    }
+
+    //Usado por GestorArchivos al cargar el personal: recibe la huella y la sal ya guardadas
+    public void setPasswordGuardada(String huellaGuardada, String salGuardada) {
+        this.password = huellaGuardada;
+        this.sal = salGuardada;
+    }
+
+    public String getPasswordHuella() {
+        return password;
+    }
+
+    public String getSal() {
+        return sal;
     }
 
     //Metodo analizador para verificar que el User y password ingresados por el personal de salud sea correcto
     public boolean validarCredenciales(String userIngresado, String passIngresada) {
-        if (this.user == null || this.password == null) {
+        if (this.user == null || this.password == null || this.sal == null || passIngresada == null) {
             return false;
         }
-        return this.user.equals(userIngresado) && this.password.equals(passIngresada);
+        return this.user.equalsIgnoreCase(userIngresado.trim())
+                && MessageDigest.isEqual(this.password.getBytes(StandardCharsets.UTF_8),
+                        huella(sal, passIngresada).getBytes(StandardCharsets.UTF_8));
     }
+
     //Metodo modificador de la contraseña con revision de seguridad
     public boolean cambiarPassword(String passActual, String passNueva) {
-        if (this.password != null && this.password.equals(passActual)) {
-            if (passNueva == null || passNueva.length() < 4) {
-                throw new IllegalArgumentException("La nueva contraseña debe tener al menos 4 caracteres.");
-            }
-            this.password = passNueva;
+        if (this.password != null && validarCredenciales(this.user, passActual)) {
+            setPassword(passNueva); // valida longitud minima y genera nueva sal
             return true; // Cambio exitoso
         }
         return false; // Clave actual incorrecta, no se permite el cambio
     }
-    
+
+    private static String generarSal() {
+        byte[] bytes = new byte[16];
+        new SecureRandom().nextBytes(bytes);
+        return Base64.getEncoder().encodeToString(bytes);
+    }
+
+    private static String huella(String sal, String password) {
+        try {
+            MessageDigest sha = MessageDigest.getInstance("SHA-256");
+            byte[] resultado = sha.digest((sal + password).getBytes(StandardCharsets.UTF_8));
+            return Base64.getEncoder().encodeToString(resultado);
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 no disponible en esta JVM", e); // no ocurre en Java estándar
+        }
+    }
+
+    //Nombre para mostrar en tablas y encabezados, por ejemplo "Ana Gómez (Medicina General)"
+    public String getNombreVisible() {
+        return nombre + (especialidad != null && !especialidad.isEmpty() ? " (" + especialidad + ")" : "");
+    }
+
     //Metodo abstracto heradado de la clase Persona que permite obtener la informacion del personal de salud en su propio formato
     @Override
     public String obtenerResumenPerfil() {

@@ -11,6 +11,7 @@ import java.util.List;
 
 import modelo.EstadoAtencion;
 import modelo.FormularioTriaje;
+import modelo.PersonalSalud;
 
 /**
  *
@@ -76,6 +77,23 @@ public class Historial {
     /** Lista de solo lectura: los cambios deben pasar por esta clase para que se guarden. */
     public List<FormularioTriaje> obtenerTodos() {
         return Collections.unmodifiableList(formularios);
+    }
+
+    /** Solo los ingresos registrados por un profesional (su lista de pacientes). */
+    public List<FormularioTriaje> obtenerDe(PersonalSalud profesional) {
+        List<FormularioTriaje> propios = new ArrayList<>();
+        for (FormularioTriaje f : formularios) {
+            if (perteneceA(f, profesional)) {
+                propios.add(f);
+            }
+        }
+        return propios;
+    }
+
+    /** true si el ingreso fue registrado por ese profesional (se compara por usuario). */
+    public static boolean perteneceA(FormularioTriaje f, PersonalSalud profesional) {
+        return profesional != null && f.getPersonalSalud() != null && f.getPersonalSalud().getUser() != null
+                && f.getPersonalSalud().getUser().equalsIgnoreCase(profesional.getUser());
     }
 
     public int cantidad() {
