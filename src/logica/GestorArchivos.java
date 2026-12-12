@@ -3,7 +3,11 @@
  * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Class.java to edit this template
  */
 package logica;
-
+import java.io.IOException; //Maneja errores de entrada/salida al leer o escribir en disco
+import java.nio.file.Files; //Crea carpetas y lee/escribe archivos en el PC
+import java.nio.file.Path;  //Guarda la ruta/ubicación del archivo
+import java.nio.file.Paths; //Arma la ruta sin generar errores por el sistema operativo
+import modelo.PersonalSalud; //Trae los datos del médico para nombrar su archivo
 /**
  *
  * @author Lucho
@@ -41,6 +45,46 @@ public class GestorArchivos {
         public void cargarHistorialTriajes()
     * 
     */
+    private static final String CARPETA_BASE = "datos_triaje";
+    private final PersonalSalud medico;
+    private final Path rutaTxt;
+    private final Path rutaCsv;
+
+    public GestorArchivos(PersonalSalud medico) throws IOException {
+        if (medico == null) {
+            throw new IllegalArgumentException("El personal de salud no puede ser nulo.");
+        }
+        this.medico = medico;
+
+        String idLimpio = normalizarId(medico.getRegistroProfesional()); // o getUsuario()
+        Path carpeta = Paths.get(CARPETA_BASE);
+        Files.createDirectories(carpeta);
+
+        this.rutaTxt = carpeta.resolve("triajes_" + idLimpio + ".txt");
+        this.rutaCsv = carpeta.resolve("triajes_" + idLimpio + ".csv");
+    }
+
+    private String normalizarId(String id) {
+        if (id == null || id.isBlank()) {
+            return "sin_id";
+        }
+        return id.trim().replaceAll("[^a-zA-Z0-9_-]", "_");
+    }
+
+    public Path getRutaTxt() {
+        return rutaTxt;
+    }
+
+    public Path getRutaCsv() {
+        return rutaCsv;
+    }
+
+    public PersonalSalud getMedico() {
+        return medico;
+    }
+
+    
+    
     
     
 }
