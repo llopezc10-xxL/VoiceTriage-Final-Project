@@ -22,3 +22,15 @@
 # virtual machine crash logs, see http://www.java.com/en/download/help/error_hotspot.xml
 hs_err_pid*
 replay_pid*
+
+# ===== VoiceTriage =====
+# Datos de pacientes: NUNCA se suben al repositorio (información clínica sensible)
+data/*.csv
+data/*.tmp
+# Modelo de Vosk (~40 MB): cada integrante lo descarga y descomprime en models/
+models/*
+!models/README.md
+# Configuración local de NetBeans
+nbproject/private/
+build/
+dist/

@@ -1,3 +1,5 @@
+package modelo;
+
 /**
  * Clase abstracta que representa a una persona y los datos basicos de esta misma como lo es nombre, identificacion y edad.
  * (Pacientes, personal de salud)
@@ -42,7 +44,7 @@ public abstract class Persona {
     }
 
     public void setEdad(int edad) {
-        this.edad = edad;
+        // Se valida ANTES de asignar, para no dejar una edad invalida guardada si se lanza la excepcion
         if (edad >=0 && edad <= 120) {
             this.edad = edad;
         } else {

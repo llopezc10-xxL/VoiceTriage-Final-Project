@@ -1,112 +1,101 @@
 /*
- * Proyecto: VoiceTriage - Sistema de Triaje de Urgencias con Voz
- * Curso: Programación Orientada a Objetos - Universidad de Cartagena
- * Integrantes: [Nombre Integrante 1], [Nombre Integrante 2]
- * Clase: Historial
- * Descripción: Administra en memoria los formularios de triaje del médico activo
- *              y permite consultarlos o filtrarlos sin mezclar expedientes.
+ * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
+ * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Class.java to edit this template
  */
 package logica;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
+import modelo.EstadoAtencion;
+import modelo.FormularioTriaje;
+
 /**
  *
  * @author Lucho
- * 
+ *
+ * Historial de los formularios de triaje confirmados.
+ *
+ * Mantiene la lista en memoria (la que muestra la tabla) y, después de CADA
+ * cambio (agregar, editar o cambiar estado), la guarda automáticamente en disco
+ * mediante GestorArchivos. Así el historial se conserva al cerrar el programa.
  */
-import java.util.ArrayList; // Lista dinámica para guardar formularios en memoria
-import java.util.Collections; // Devuelve copias protegidas de la lista
-import java.util.List; // Interfaz base para colecciones de elementos
-import modelo.FormularioTriaje; // Entidad que representa un formulario de triaje
-import modelo.PersonalSalud; // Entidad del dominio que representa al profesional de salud
-
 public class Historial {
 
-    private final List<FormularioTriaje> registros; // Guarda los formularios cargados o creados
-    private final PersonalSalud medicoActivo; // Profesional asociado a este historial
+    private final GestorArchivos gestorArchivos;
+    private final List<FormularioTriaje> formularios = new ArrayList<>();
+    private int siguienteId = 1;
 
-    // Constructor: recibe el médico activo para controlar el acceso a los registros
-    public Historial(PersonalSalud medicoActivo) {
-        if (medicoActivo == null) {
-            throw new IllegalArgumentException("El profesional de salud no puede ser nulo.");
-        }
-        this.medicoActivo = medicoActivo;
-        this.registros = new ArrayList<>();
+    public Historial(GestorArchivos gestorArchivos) {
+        this.gestorArchivos = gestorArchivos;
     }
 
-    // Agrega un formulario nuevo si no es nulo
-    public boolean agregarTriaje(FormularioTriaje triaje) {
-        if (triaje == null) {
-            return false;
-        }
-        return registros.add(triaje);
-    }
-
-    // Carga una lista de formularios (por ejemplo, al leer desde GestorArchivos) evitando duplicados exactos
-    public void cargarRegistros(List<FormularioTriaje> formulariosCargados) {
-        if (formulariosCargados == null) {
-            return;
-        }
-        for (FormularioTriaje formulario : formulariosCargados) {
-            if (formulario != null && !registros.contains(formulario)) {
-                registros.add(formulario);
-            }
+    /** Carga lo guardado en disco (se llama una vez al abrir la aplicación). */
+    public void cargar() throws IOException {
+        formularios.clear();
+        formularios.addAll(gestorArchivos.cargarHistorialTriajes());
+        siguienteId = 1;
+        for (FormularioTriaje f : formularios) {
+            siguienteId = Math.max(siguienteId, f.getIdRegistro() + 1);
         }
     }
 
-    // Devuelve todos los registros guardados actualmente en memoria
+    /** Registra un formulario nuevo, le asigna su id y lo guarda en disco. */
+    public void agregar(FormularioTriaje formulario) throws IOException {
+        formulario.setIdRegistro(siguienteId++);
+        formulario.confirmarFormulario();
+        formularios.add(formulario);
+        guardar();
+    }
+
+    /** Reemplaza el formulario con el mismo id (edición desde la tabla). */
+    public void actualizar(FormularioTriaje formulario) throws IOException {
+        int indice = indiceDe(formulario.getIdRegistro());
+        if (indice < 0) {
+            throw new IllegalArgumentException("No existe el registro #" + formulario.getIdRegistro());
+        }
+        formularios.set(indice, formulario);
+        guardar();
+    }
+
+    public void cambiarEstado(int idRegistro, EstadoAtencion estado) throws IOException {
+        FormularioTriaje f = buscarPorId(idRegistro);
+        if (f != null) {
+            f.setEstado(estado);
+            guardar();
+        }
+    }
+
+    public FormularioTriaje buscarPorId(int idRegistro) {
+        int indice = indiceDe(idRegistro);
+        return indice < 0 ? null : formularios.get(indice);
+    }
+
+    /** Lista de solo lectura: los cambios deben pasar por esta clase para que se guarden. */
     public List<FormularioTriaje> obtenerTodos() {
-        return Collections.unmodifiableList(registros);
+        return Collections.unmodifiableList(formularios);
     }
 
-    // Filtra los formularios que pertenecen al médico activo
-    public List<FormularioTriaje> obtenerTriajesPropios() {
-        List<FormularioTriaje> filtrados = new ArrayList<>();
-        String idMedico = obtenerIdMedico(medicoActivo);
+    public int cantidad() {
+        return formularios.size();
+    }
 
-        for (FormularioTriaje formulario : registros) {
-            if (formulario != null && formulario.getMedico() != null) {
-                String idFormulario = obtenerIdMedico((PersonalSalud) formulario.getMedico());
-                if (idMedico.equalsIgnoreCase(idFormulario)) {
-                    filtrados.add(formulario);
-                }
+    public GestorArchivos getGestorArchivos() {
+        return gestorArchivos;
+    }
+
+    private void guardar() throws IOException {
+        gestorArchivos.guardarHistorial(formularios);
+    }
+
+    private int indiceDe(int idRegistro) {
+        for (int i = 0; i < formularios.size(); i++) {
+            if (formularios.get(i).getIdRegistro() == idRegistro) {
+                return i;
             }
         }
-        return filtrados;
-    }
-
-    // Busca triajes por cédula/identificación dentro de los registros del médico activo
-    public List<FormularioTriaje> buscarPorIdentificacion(String identificacion) {
-        List<FormularioTriaje> resultados = new ArrayList<>();
-        if (identificacion == null || identificacion.isBlank()) {
-            return resultados;
-        }
-
-        String buscada = identificacion.trim();
-        for (FormularioTriaje formulario : obtenerTriajesPropios()) {
-            if (formulario.getPaciente() != null && formulario.getPaciente().getIdentificacion() != null) {
-                String docPaciente = formulario.getPaciente().getIdentificacion().trim();
-                if (docPaciente.equalsIgnoreCase(buscada)) {
-                    resultados.add(formulario);
-                }
-            }
-        }
-        return resultados;
-    }
-
-    // Obtiene un identificador seguro del profesional (ajusta el getter según tu clase PersonalSalud)
-    private String obtenerIdMedico(PersonalSalud profesional) {
-        if (profesional == null || profesional.getRegistroProfesional() == null) {
-            return "";
-        }
-        return profesional.getRegistroProfesional().trim();
-    }
-
-    // Cantidad actual de registros en el historial
-    public int cantidadRegistros() {
-        return registros.size();
-    }
-
-    // Limpia la lista en memoria si se requiere reiniciar la vista o el turno
-    public void limpiarHistorial() {
-        registros.clear();
+        return -1;
     }
 }
