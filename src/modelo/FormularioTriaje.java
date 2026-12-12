@@ -17,6 +17,8 @@ public class FormularioTriaje {
     private String textoTranscritoOriginal;
     private int nivelTriajeSugerido; // Prioridad de 1 a 5
     private boolean confirmado;
+    private int idRegistro;                 // Consecutivo interno del historial (un mismo documento puede consultar varias veces)
+    private EstadoAtencion estado;          // Pendiente o Revisado / Atendido
 
     public FormularioTriaje(Paciente paciente, PersonalSalud personalSalud) {
         this.fechaHoraRegistro = LocalDateTime.now();
@@ -25,6 +27,30 @@ public class FormularioTriaje {
         // Composición: los signos vitales se crean a partir de este apartado, ya que forman parte del formulario de triaje.
         this.signosVitales = new SignosVitales();
         this.confirmado = false;
+        this.estado = EstadoAtencion.PENDIENTE;
+    }
+
+    public int getIdRegistro() {
+        return idRegistro;
+    }
+
+    public void setIdRegistro(int idRegistro) {
+        this.idRegistro = idRegistro;
+    }
+
+    public EstadoAtencion getEstado() {
+        return estado;
+    }
+
+    public void setEstado(EstadoAtencion estado) {
+        this.estado = (estado != null) ? estado : EstadoAtencion.PENDIENTE;
+    }
+
+    /** Usado al recuperar el historial desde archivo, para conservar la hora de ingreso original. */
+    public void setFechaHoraRegistro(LocalDateTime fechaHoraRegistro) {
+        if (fechaHoraRegistro != null) {
+            this.fechaHoraRegistro = fechaHoraRegistro;
+        }
     }
 
     public LocalDateTime getFechaHoraRegistro() {
@@ -104,7 +130,10 @@ public class FormularioTriaje {
                "Signos     : " + signosVitales.toString() + "\n" +
                "--------------------------------------------------\n" +
                "Dictado Voz: \"" + textoTranscritoOriginal + "\"\n" +
-               "TRIAJE SUGERIDO: NIVEL " + nivelTriajeSugerido + "\n" +
+               "TRIAJE SUGERIDO: " + (NivelTriaje.desdeNumero(nivelTriajeSugerido) != null
+                        ? NivelTriaje.desdeNumero(nivelTriajeSugerido) + " (" + NivelTriaje.desdeNumero(nivelTriajeSugerido).getDescripcion() + ")"
+                        : "Sin asignar") + "\n" +
+               "Atención   : " + estado + "\n" +
                "Estado     : " + (confirmado ? "CONFIRMADO" : "PENDIENTE DE REVISIÓN") + "\n" +
                "==================================================";
     }

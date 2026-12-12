@@ -174,6 +174,26 @@ public SignosVitales(){
         return escalaDolor;
     }
 
+    /*
+     * Metodos "isXRegistrado": permiten distinguir un valor que nunca se dicto (marca "[Sin registrar]")
+     * de un valor real. Es necesario porque, por ejemplo, un dolor de 0 es un dato valido ("Sin Dolor").
+     */
+    private static final String SIN_REGISTRAR = "[Sin registrar]";
+
+    public boolean isSistolicaRegistrada()   { return !marcaSistolica.equals(SIN_REGISTRAR) && !marcaSistolica.contains("Error"); }
+    public boolean isDiastolicaRegistrada()  { return !marcaDiastolica.equals(SIN_REGISTRAR) && !marcaDiastolica.contains("Error"); }
+    public boolean isSaturacionRegistrada()  { return !marcaSaturacion.equals(SIN_REGISTRAR) && !marcaSaturacion.contains("Error"); }
+    public boolean isFrecuenciaRegistrada()  { return !marcaFrecuencia.equals(SIN_REGISTRAR) && !marcaFrecuencia.contains("Error"); }
+    public boolean isTemperaturaRegistrada() { return !marcaTemperatura.equals(SIN_REGISTRAR) && !marcaTemperatura.contains("Error"); }
+    public boolean isDolorRegistrado()       { return !marcaDolor.equals(SIN_REGISTRAR) && !marcaDolor.contains("Error"); }
+
+    public String getMarcaSistolica()  { return marcaSistolica; }
+    public String getMarcaDiastolica() { return marcaDiastolica; }
+    public String getMarcaSaturacion() { return marcaSaturacion; }
+    public String getMarcaFrecuencia() { return marcaFrecuencia; }
+    public String getMarcaTemperatura(){ return marcaTemperatura; }
+    public String getMarcaDolor()      { return marcaDolor; }
+
     public boolean tieneErroresDeCaptura(){
         return marcaSistolica.contains("Error") ||
               marcaDiastolica.contains("Error") || 
