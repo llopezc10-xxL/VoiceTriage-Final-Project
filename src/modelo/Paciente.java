@@ -52,7 +52,7 @@ public class Paciente extends Persona{
         return "Nombre: " + nombre + "\n" +
                 "Identificación: " + identificacion + "\n" +
                 "Edad: " + edad + "\n" +
-                "Sexo: " + sexo + "\n" +
-                "EPS: " + eps;
+                "Sexo: " + (sexo != null ? sexo : "No registrado") + "\n" +
+                "EPS: " + (eps != null ? eps : "No registrada");
     }
 }
