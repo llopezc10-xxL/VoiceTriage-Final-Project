@@ -1,3 +1,9 @@
+/*
+ * VoiceTriage - Proyecto Final de Programación Orientada a Objetos
+ * Universidad de Cartagena
+ *
+ * Integrantes: Luis Ricardo López Castro, William Junior Mosquera Gullioso
+ */
 package vista;
 
 import java.time.format.DateTimeFormatter;
