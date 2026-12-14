@@ -61,6 +61,10 @@ import modelo.SignosVitales;
  * Se usa ';' porque Excel en español abre así el archivo directamente en columnas.
  * Los campos con ';', comillas o saltos de línea se escriben entre comillas dobles.
  * Un signo vital vacío significa "no registrado".
+ * 
+ * 
+ * Adicional para evitar confusiones sobre el no uso de archivos .txt, aclaramos que los archivos .csv es basicamente un archivo de texto, pero con una forma mas
+ * organizada, lo que permite tener un mejor control y almacenamiento de la informacion.
  */
 public class GestorArchivos {
 

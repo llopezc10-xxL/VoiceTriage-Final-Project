@@ -20,11 +20,9 @@ import vista.VentanaPrincipal;
  * Punto de entrada de VoiceTriage.
  *
  * Configuración en NetBeans (ver README.md):
- *  1. Libraries: agregar lib/vosk-0.3.45.jar y lib/jna-5.13.0.jar
+ *  1. Libraries: lib/vosk-0.3.45.jar y lib/jna-5.13.0.jar
  *  2. Modelo: descomprimir vosk-model-small-es-0.42 en models/
  *  3. Run → Set Main Class: Main
- * Las rutas "models/..." y "data/..." son relativas a la carpeta del proyecto,
- * que es el directorio de trabajo por defecto de NetBeans.
  */
 public class Main {
 

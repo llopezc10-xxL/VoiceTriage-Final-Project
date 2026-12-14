@@ -34,25 +34,6 @@ import org.vosk.Recognizer;
  */
 public class TranscripcionVoz {
 
-    /*
-     * ======================== RUTA DEL MODELO VOSK ========================
-     * Ruta RELATIVA a la carpeta raíz del proyecto (NetBeans ejecuta el programa
-     * desde ahí). Debe apuntar a la carpeta descomprimida del modelo, la que
-     * contiene las subcarpetas "am", "conf", "graph", etc.:
-     *
-     *     VoiceTriage-Final-Project/
-     *       ├── models/
-     *       │     └── vosk-model-small-es-0.42/   <-- aquí
-     *       ├── lib/  (vosk-0.3.45.jar, jna-5.13.0.jar)
-     *       └── src/
-     *
-     * Descarga: https://alphacephei.com/vosk/models  (vosk-model-small-es-0.42.zip)
-     * Si prefieres otra ubicación, cambia esta constante o usa el constructor
-     * TranscripcionVoz(String rutaModelo) con una ruta absoluta, por ejemplo
-     * "C:/VoiceTriage/models/vosk-model-small-es-0.42".
-     * La carpeta del modelo NO se sube a GitHub (pesa ~40 MB; ver .gitignore).
-     * =======================================================================
-     */
     public static final String RUTA_MODELO_POR_DEFECTO = "models/vosk-model-small-es-0.42";
 
     // Vosk responde en JSON, por ejemplo {"text" : "paciente juan perez"} o {"partial" : "paciente"}
